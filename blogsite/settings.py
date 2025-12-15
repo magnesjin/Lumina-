@@ -108,6 +108,15 @@ else:
         }
     }
 
+# Startup notice: show which database is active
+db_conf = DATABASES['default']
+print(
+    f"[DB] ENGINE={db_conf.get('ENGINE')} "
+    f"NAME={db_conf.get('NAME')} "
+    f"HOST={db_conf.get('HOST', '') or '(n/a)'}",
+    flush=True,
+)
+
 
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators

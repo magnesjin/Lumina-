@@ -1,0 +1,22 @@
+{
+    "builds": [
+        {
+            "src": "blogsite/wsgi.py",
+            "use": "@vercel/python",
+            "config": {
+                "runtime": "python3.12",
+                "maxLambdaSize": "50mb"
+            }
+        }
+    ],
+    "routes": [
+        {
+            "src": "/media/(.*)",
+            "dest": "/media/$1"
+        },
+        {
+            "src": "/(.*)",
+            "dest": "blogsite/wsgi.py"
+        }
+    ]
+}

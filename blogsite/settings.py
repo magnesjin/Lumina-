@@ -10,8 +10,10 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.1/ref/settings/
 """
 
-import os   
+import os
+import dj_database_url
 from pathlib import Path
+from decouple import config, Csv
 
 # Allow SQL Server v17 until mssql-django adds native support
 try:
@@ -19,7 +21,6 @@ try:
     _MSSQLDatabaseWrapper._sql_server_versions.setdefault(17, 2025)
 except Exception:
     pass
-from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -29,12 +30,26 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-)l1yfcgjb&zae)(u0^3brkxz-m4c8hqfv@i(9cr^v)rj2%8oq-'
+# Generate a secret key if not provided: python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+SECRET_KEY = config('SECRET_KEY', default='django-insecure-)l1yfcgjb&zae)(u0^3brkxz-m4c8hqfv@i(9cr^v)rj2%8oq-')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+DEBUG = config('DEBUG', default=True, cast=bool)
 
-ALLOWED_HOSTS = ['.vercel.app']
+# Allow hosts - use comma-separated list in production
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv())
+
+# Production security settings
+if not DEBUG:
+    SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=True, cast=bool)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = 'DENY'
+    
+    # Add your domain to CSRF trusted origins (e.g., https://yourapp.railway.app)
+    CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='', cast=Csv())
 
 
 # Application definition
@@ -51,6 +66,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -83,24 +99,32 @@ WSGI_APPLICATION = 'blogsite.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
-USE_SQL_SERVER = os.getenv('USE_SQL_SERVER', '0') in {'1', 'true', 'TRUE'}
+# Priority order: DATABASE_URL (production) > SQL Server > SQLite (default)
+DATABASE_URL = config('DATABASE_URL', default=None)
 
-if USE_SQL_SERVER:
+if DATABASE_URL:
+    # Production: Use PostgreSQL via DATABASE_URL (Railway, Render, etc.)
+    DATABASES = {
+        'default': dj_database_url.parse(DATABASE_URL, conn_max_age=600)
+    }
+elif config('USE_SQL_SERVER', default=False, cast=bool):
+    # Local development with SQL Server
     DATABASES = {
         'default': {
             'ENGINE': 'mssql',
-            'NAME': os.getenv('DB_NAME', 'BlogSiteDB'),
-            'USER': os.getenv('DB_USER', ''),
-            'PASSWORD': os.getenv('DB_PASSWORD', ''),
-            'HOST': os.getenv('DB_HOST', 'localhost\\SQLEXPRESS01'),
-            'PORT': os.getenv('DB_PORT', ''),
+            'NAME': config('DB_NAME', default='BlogSiteDB'),
+            'USER': config('DB_USER', default=''),
+            'PASSWORD': config('DB_PASSWORD', default=''),
+            'HOST': config('DB_HOST', default='localhost\\SQLEXPRESS01'),
+            'PORT': config('DB_PORT', default=''),
             'OPTIONS': {
-                'driver': os.getenv('DB_DRIVER', 'ODBC Driver 18 for SQL Server'),
-                'extra_params': os.getenv('DB_EXTRA_PARAMS', 'Trusted_Connection=yes;TrustServerCertificate=yes;'),
+                'driver': config('DB_DRIVER', default='ODBC Driver 18 for SQL Server'),
+                'extra_params': config('DB_EXTRA_PARAMS', default='Trusted_Connection=yes;TrustServerCertificate=yes;'),
             },
         }
     }
 else:
+    # Local development: Use SQLite (default)
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
@@ -152,15 +176,20 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
 
+# WhiteNoise configuration for serving static files
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
+WHITENOISE_ROOT = BASE_DIR / 'staticfiles'
+
 # Media files (User uploaded files)
 # https://docs.djangoproject.com/en/5.1/topics/files/
 
-MEDIA_URL = 'media/'
+MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 LOGIN_URL = 'login'

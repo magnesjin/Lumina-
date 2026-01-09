@@ -23,6 +23,7 @@ media/
 .env
 .env.local
 .env.*.local
+.env.production
 
 # IDE
 .vscode/
@@ -37,6 +38,14 @@ Thumbs.db
 
 # Secrets
 SECRET_KEY.txt
+
+# Deployment
+*.pyc
+.DS_Store
+*.egg-info/
+dist/
+build/
+
 
 
 

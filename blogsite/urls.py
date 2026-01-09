@@ -24,6 +24,21 @@ urlpatterns = [
     path('', include('posts.urls')),
 ]
 
-# Serve media files in development
+# Serve static and media files
+from django.contrib.staticfiles.urls import staticfiles_urlpatterns
+from django.views.static import serve
+from django.urls import re_path
+
+# Static files - WhiteNoise handles this in production, but we add it for development too
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += staticfiles_urlpatterns()
+
+# Media files - Serve media files in both development and production
+# Use re_path for more reliable media file serving (works even when DEBUG=False)
+# Note: In production on Vercel, you should use cloud storage for media files
+urlpatterns += [
+    re_path(r'^media/(?P<path>.*)$', serve, {
+        'document_root': settings.MEDIA_ROOT,
+        'show_indexes': False,
+    }),
+]
